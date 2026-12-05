@@ -65,6 +65,9 @@ const (
 	bloodType        = `AB|RhD|Rh`
 )
 
+// Emoticon mouths :) :( :-) :-( :D :P :p
+const emoticon = `:(?:-?[()]|[DPp])`
+
 // Placeholder delimiters come from the Private Use Area so they do not collide with ordinary text
 const (
 	htmlTagMentionStart = "\ue004"
@@ -100,8 +103,10 @@ var (
 	anPeriodCJK = regexp.MustCompile(`([` + alnum + `])(\.)([` + cjk + `])`)
 
 	anColonCJK = regexp.MustCompile(`([` + alnum + `])(:)([` + cjk + `])`)
-	// The only full-width conversion: a colon after CJK, directly before a parenthesis
-	fixCJKColonANS = regexp.MustCompile(`([` + cjk + `]):([A-Z0-9\(\)])`)
+
+	// An emoticon is one unit that is spaced from CJK; isEmoticonEnd rejects the mouths that read otherwise. See ADR 0036
+	cjkEmoticon = regexp.MustCompile(`([` + cjk + `])(` + emoticon + `)`)
+	emoticonCJK = regexp.MustCompile(`(` + emoticon + `)([` + cjk + `])`)
 
 	dotsCJK = regexp.MustCompile(`(\.{2,}|\x{2026})([` + cjk + `])`)
 

@@ -67,6 +67,16 @@ func SpaceText(text string) string {
 		text = dotsCJK.ReplaceAllString(text, "${1} ${2}")
 	}
 
+	if strings.Contains(text, ":") {
+		// Emoticons go before the punctuation rules, which would read the colon of a letter mouth as a label colon
+		text = replaceLookaround(cjkEmoticon, text, func(s string, m []int) bool {
+			return isEmoticonEnd(s, m[5])
+		}, expand(cjkEmoticon, "${1} ${2}"))
+		text = replaceLookaround(emoticonCJK, text, func(s string, m []int) bool {
+			return isEmoticonEnd(s, m[3])
+		}, expand(emoticonCJK, "${1} ${2}"))
+	}
+
 	if strings.ContainsAny(text, "!;,?:") {
 		text = replaceLookaround(cjkPunctuation, text, nextIs(isCJKOrAlnum), expand(cjkPunctuation, "${1}${2} "))
 		text = replaceLookaround(punctuationCJK, text, nextIs(isCJK), expand(punctuationCJK, "${0} "))
@@ -81,7 +91,6 @@ func SpaceText(text string) string {
 	}
 	if strings.Contains(text, ":") {
 		text = anColonCJK.ReplaceAllString(text, "${1}${2} ${3}")
-		text = fixCJKColonANS.ReplaceAllString(text, "${1}\uff1a${2}")
 	}
 
 	if strings.ContainsAny(text, "`\"\u05f4\u201d") {
@@ -290,6 +299,20 @@ func hasUnclosedLeftQuote(text string) bool {
 		return strings.HasPrefix(text[i:], "\u201c")
 	}
 	return false
+}
+
+// isEmoticonEnd reports whether the emoticon matched up to end reads as one. A ( mouth that closes on its line before any other parenthesis opens a parenthetical instead,
+// and a letter mouth before a letter or digit starts a word
+func isEmoticonEnd(s string, end int) bool {
+	switch s[end-1] {
+	case '(':
+		i := strings.IndexAny(s[end:], "()\n")
+		return i < 0 || s[end+i] != ')'
+	case ')':
+		return true
+	default:
+		return !runeAfterIs(s, end, isASCIIAlnum)
+	}
 }
 
 // isDottedName reports whether text ends with a dot followed by letters and digits
