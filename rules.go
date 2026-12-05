@@ -185,8 +185,9 @@ var (
 	backtickContent = regexp.MustCompile("`([^`]+)`")
 
 	// Only opening, closing, and self-closing tags with a real tag name, so stray < > is not read as a tag
-	htmlTag        = regexp.MustCompile(`</?[a-zA-Z][a-zA-Z0-9]*(?:[` + jsSpace + `]+[^>]*)?>`)
-	htmlAttr       = regexp.MustCompile(`(\w+)="([^"]*)"`)
+	htmlTag = regexp.MustCompile(`</?[a-zA-Z][a-zA-Z0-9]*(?:[` + jsSpace + `]+[^>]*)?>`)
+	// One branch per quote style, since RE2 has no backreference to match the closing quote
+	htmlAttr       = regexp.MustCompile(`(\w+)=("[^"]*"|'[^']*')`)
 	closingHTMLTag = regexp.MustCompile(`</([a-zA-Z][a-zA-Z0-9]*)`)
 	// A bare unpaired non-void tag amid prose is a tag mention, not markup. See ADR 0005
 	bareHTMLTag       = regexp.MustCompile(`^<([a-zA-Z][a-zA-Z0-9]*)[` + jsSpace + `]*/?>$`)

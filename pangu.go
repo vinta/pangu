@@ -48,7 +48,9 @@ func SpaceText(text string) string {
 				}
 			}
 			return htmlTags.store(replaceAll(htmlAttr, tag, func(m []int) string {
-				return tag[m[2]:m[3]] + `="` + SpaceText(tag[m[4]:m[5]]) + `"`
+				quoted := tag[m[4]:m[5]]
+				quote := quoted[:1]
+				return tag[m[2]:m[3]] + "=" + quote + SpaceText(quoted[1:len(quoted)-1]) + quote
 			}))
 		})
 	}

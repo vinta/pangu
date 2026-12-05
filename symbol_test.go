@@ -43,8 +43,12 @@ func TestSymbolAngleBrackets(t *testing.T) {
 			{"<p>文字<strong>加粗</strong></p>", "<p>文字<strong>加粗</strong></p>"},
 			{"<div>測試<span>內容</span>結束</div>", "<div>測試<span>內容</span>結束</div>"},
 			{"<a href=\"#\">連結</a>", "<a href=\"#\">連結</a>"},
-			{"<input value=\"測試123\">", "<input value=\"測試 123\">"},
 			{"<img src=\"test.jpg\" alt=\"測試圖片\">", "<img src=\"test.jpg\" alt=\"測試圖片\">"},
+			// Attribute values are spaced, in either quote style
+			{"<input value=\"測試123\">", "<input value=\"測試 123\">"},
+			{"<input value='測試123'>", "<input value='測試 123'>"},
+			{"<div data-title='測試123'>", "<div data-title='測試 123'>"},
+			{"<input value='say \"測試123\"'>", "<input value='say \"測試 123\"'>"},
 			// Multiple tags
 			{"<p>第一段</p><p>第二段</p>", "<p>第一段</p><p>第二段</p>"},
 			{"<h1>標題</h1><p>內容</p>", "<h1>標題</h1><p>內容</p>"},
