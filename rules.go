@@ -65,6 +65,9 @@ const (
 	bloodType        = `AB|RhD|Rh`
 )
 
+// Emoticon mouths :) :( :-) :-( :D :P :p
+const emoticon = `:(?:-?[()]|[DPp])`
+
 // Placeholder delimiters come from the Private Use Area so they do not collide with ordinary text
 const (
 	htmlTagMentionStart = "\ue004"
@@ -100,8 +103,10 @@ var (
 	anPeriodCJK = regexp.MustCompile(`([` + alnum + `])(\.)([` + cjk + `])`)
 
 	anColonCJK = regexp.MustCompile(`([` + alnum + `])(:)([` + cjk + `])`)
-	// The only full-width conversion: a colon after CJK, directly before a parenthesis
-	fixCJKColonANS = regexp.MustCompile(`([` + cjk + `]):([A-Z0-9\(\)])`)
+
+	// An emoticon is one unit that is spaced from CJK; isEmoticonEnd rejects the mouths that read otherwise. See ADR 0036
+	cjkEmoticon = regexp.MustCompile(`([` + cjk + `])(` + emoticon + `)`)
+	emoticonCJK = regexp.MustCompile(`(` + emoticon + `)([` + cjk + `])`)
 
 	dotsCJK = regexp.MustCompile(`(\.{2,}|\x{2026})([` + cjk + `])`)
 
@@ -185,8 +190,9 @@ var (
 	backtickContent = regexp.MustCompile("`([^`]+)`")
 
 	// Only opening, closing, and self-closing tags with a real tag name, so stray < > is not read as a tag
-	htmlTag        = regexp.MustCompile(`</?[a-zA-Z][a-zA-Z0-9]*(?:[` + jsSpace + `]+[^>]*)?>`)
-	htmlAttr       = regexp.MustCompile(`(\w+)="([^"]*)"`)
+	htmlTag = regexp.MustCompile(`</?[a-zA-Z][a-zA-Z0-9]*(?:[` + jsSpace + `]+[^>]*)?>`)
+	// One branch per quote style, since RE2 has no backreference to match the closing quote
+	htmlAttr       = regexp.MustCompile(`(\w+)=("[^"]*"|'[^']*')`)
 	closingHTMLTag = regexp.MustCompile(`</([a-zA-Z][a-zA-Z0-9]*)`)
 	// A bare unpaired non-void tag amid prose is a tag mention, not markup. See ADR 0005
 	bareHTMLTag       = regexp.MustCompile(`^<([a-zA-Z][a-zA-Z0-9]*)[` + jsSpace + `]*/?>$`)

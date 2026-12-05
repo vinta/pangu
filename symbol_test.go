@@ -43,8 +43,12 @@ func TestSymbolAngleBrackets(t *testing.T) {
 			{"<p>文字<strong>加粗</strong></p>", "<p>文字<strong>加粗</strong></p>"},
 			{"<div>測試<span>內容</span>結束</div>", "<div>測試<span>內容</span>結束</div>"},
 			{"<a href=\"#\">連結</a>", "<a href=\"#\">連結</a>"},
-			{"<input value=\"測試123\">", "<input value=\"測試 123\">"},
 			{"<img src=\"test.jpg\" alt=\"測試圖片\">", "<img src=\"test.jpg\" alt=\"測試圖片\">"},
+			// Attribute values are spaced, in either quote style
+			{"<input value=\"測試123\">", "<input value=\"測試 123\">"},
+			{"<input value='測試123'>", "<input value='測試 123'>"},
+			{"<div data-title='測試123'>", "<div data-title='測試 123'>"},
+			{"<input value='say \"測試123\"'>", "<input value='say \"測試 123\"'>"},
 			// Multiple tags
 			{"<p>第一段</p><p>第二段</p>", "<p>第一段</p><p>第二段</p>"},
 			{"<h1>標題</h1><p>內容</p>", "<h1>標題</h1><p>內容</p>"},
@@ -189,11 +193,13 @@ func TestSymbolCaret(t *testing.T) {
 }
 
 func TestSymbolColon(t *testing.T) {
-	t.Run("handle : symbol", func(t *testing.T) {
+	t.Run("handle : symbol as label", func(t *testing.T) {
 		testSpaceText(t, []spaceTextCase{
 			{"前面:後面", "前面: 後面"},
-			{"電話:123456789", "電話: 123456789"},
 			{"前面:I have no idea後面", "前面: I have no idea 後面"},
+			{"電話:123456789", "電話: 123456789"},
+			{"壞處:DYK質量可能無人檢查", "壞處: DYK 質量可能無人檢查"},
+			{"補充:Pektiong老師表示大遠百附近", "補充: Pektiong 老師表示大遠百附近"},
 			// DO NOT change if already spacing
 			{"前面 : 後面", "前面 : 後面"},
 			{"前面: 後面", "前面: 後面"},
@@ -201,10 +207,31 @@ func TestSymbolColon(t *testing.T) {
 			{"前面: I have no idea後面", "前面: I have no idea 後面"},
 		})
 	})
-	// FIXME: See https://github.com/vinta/pangu.js/issues/316
-	t.Run("handle : symbol as emoticon", func(t *testing.T) {
+	// FIXME: A parenthesis that closes on the same line opens a parenthetical
+	t.Run("handle : symbol as label before parenthetical", func(t *testing.T) {
 		testSpaceTextFails(t, []spaceTextCase{
+			{"求證某個編輯在蘇煥智頁面的摘要表示:(正確台文寫法)，這個表述是否正確", "求證某個編輯在蘇煥智頁面的摘要表示: (正確台文寫法)，這個表述是否正確"},
+			{"綜合有五點意見值得參考:(1)在全球化的趨勢下，保持和發揚中華文化", "綜合有五點意見值得參考: (1) 在全球化的趨勢下，保持和發揚中華文化"},
+			{"最好不要翻成毙敌数:(1)body count包括非軍事中的", "最好不要翻成毙敌数: (1) body count 包括非軍事中的"},
+		})
+	})
+	t.Run("handle : symbol as emoticon", func(t *testing.T) {
+		testSpaceText(t, []spaceTextCase{
 			{"前面:)後面", "前面 :) 後面"},
+			{"他只回一個:)就已讀了", "他只回一個 :) 就已讀了"},
+			{"呵呵没事就会上来逛逛:)", "呵呵没事就会上来逛逛 :)"},
+			{"如果你愿意的话，可以动手写:)。", "如果你愿意的话，可以动手写 :)。"},
+			{"我也碰到同样的问题:(", "我也碰到同样的问题 :("},
+			{"郁闷的是这些办法都不行:(我先寄希望于别写有这两个子的条目", "郁闷的是这些办法都不行 :( 我先寄希望于别写有这两个子的条目"},
+			{"我想只維持一個中文版本的維基百科已經是共識了:-)現在所謂的繁簡問題", "我想只維持一個中文版本的維基百科已經是共識了 :-) 現在所謂的繁簡問題"},
+			{"他傳了一個:P給我", "他傳了一個 :P 給我"},
+			{"下次到花蓮辦吧:P", "下次到花蓮辦吧 :P"},
+			{"很喜欢这里:p。", "很喜欢这里 :p。"},
+			{"12/10，地點都可以:D。", "12/10，地點都可以 :D。"},
+			// DO NOT change if already spacing
+			{"關於 MozTW 社群的回饋我也有興趣知道 :)", "關於 MozTW 社群的回饋我也有興趣知道 :)"},
+			// A parenthesis that closes on the same line is not a frown
+			{"最好不要翻成毙敌数:(1)body count包括非軍事中的", "最好不要翻成毙敌数:(1) body count 包括非軍事中的"},
 		})
 	})
 	// FIXME: But rare cases, I suppose?
@@ -847,6 +874,13 @@ func TestSymbolPlusSign(t *testing.T) {
 			{"這裡有18+的內容", "這裡有 18+ 的內容"},
 			{"評分3.5+的餐廳", "評分 3.5+ 的餐廳"},
 			{"Python 3+的版本", "Python 3+ 的版本"},
+		})
+	})
+	t.Run("keeps CJK+digit as a sign until the extension classifies the sentence", func(t *testing.T) {
+		testSpaceText(t, []spaceTextCase{
+			// FIXME: Core cannot distinguish an ID component from a signed number; AI spacing adds the conjunction spaces (ADR 0035)
+			// Extension output spaces both pluses as conjunctions: CJK + N
+			{"開啟密碼為您的身分證字號（大寫英文字母+9位數字；外籍人士為居留證號碼：兩個大寫英文字母+8位數字）", "開啟密碼為您的身分證字號（大寫英文字母 +9 位數字；外籍人士為居留證號碼：兩個大寫英文字母 +8 位數字）"},
 		})
 	})
 }
