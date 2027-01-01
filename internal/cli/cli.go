@@ -9,6 +9,7 @@ import (
 	"os"
 	"runtime/debug"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/vinta/pangu/v4"
 )
@@ -40,7 +41,7 @@ func Main() int {
 	return run(os.Args[1:], os.Stdin, stdinIsTerminal, os.Stdout, os.Stderr)
 }
 
-// run executes the CLI and returns its exit code: 0 on success, 1 when -c finds improper spacing or a file cannot be read, 2 on a usage error
+// run executes the CLI and returns its exit code: 0 on success, 1 when -c finds improper spacing or input cannot be read as UTF-8, 2 on a usage error
 func run(args []string, stdin io.Reader, stdinIsTerminal bool, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("pangu", flag.ContinueOnError)
 	fs.SetOutput(stderr)
@@ -110,6 +111,10 @@ func run(args []string, stdin io.Reader, stdinIsTerminal bool, stdout, stderr io
 			fmt.Fprintf(stderr, "pangu: error: %v\n", err)
 			return 1
 		}
+		if !utf8.Valid(data) {
+			fmt.Fprintln(stderr, "pangu: error: invalid utf-8 in stdin")
+			return 1
+		}
 		// Println puts the trailing newline back, so dropping one here passes piped input through unchanged
 		source = strings.TrimSuffix(string(data), "\n")
 		isFile = false
@@ -117,6 +122,10 @@ func run(args []string, stdin io.Reader, stdinIsTerminal bool, stdout, stderr io
 		data, err := os.ReadFile(arg)
 		if err != nil {
 			fmt.Fprintf(stderr, "pangu: error: %v\n", err)
+			return 1
+		}
+		if !utf8.Valid(data) {
+			fmt.Fprintf(stderr, "pangu: error: invalid utf-8 in %q\n", arg)
 			return 1
 		}
 		source = string(data)

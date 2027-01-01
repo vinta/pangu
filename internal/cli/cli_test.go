@@ -3,6 +3,7 @@ package cli
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -92,6 +93,16 @@ func TestFileKeepsNewlines(t *testing.T) {
 	}
 }
 
+func TestInvalidUTF8(t *testing.T) {
+	const big5 = "\xa4\xa4\xa4\xe5abc" // 中文abc in Big5
+	path := writeTemp(t, big5)
+	check(t, runCLI(t, []string{"-f", path}, "", false), result{1, "", "pangu: error: invalid utf-8 in " + strconv.Quote(path) + "\n"})
+
+	for _, args := range [][]string{nil, {"-f", "-"}, {"-c"}} {
+		check(t, runCLI(t, args, big5, true), result{1, "", "pangu: error: invalid utf-8 in stdin\n"})
+	}
+}
+
 func TestFileMissing(t *testing.T) {
 	got := runCLI(t, []string{"-f", filepath.Join(t.TempDir(), "missing.txt")}, "", false)
 	if got.code != 1 || !strings.Contains(got.stderr, "pangu: error:") {
@@ -106,6 +117,8 @@ func TestStdin(t *testing.T) {
 		stdin string
 		want  string
 	}{
+		{"leading BOM", nil, "\uFEFF與PM戰鬥的人\n", "\uFEFF與 PM 戰鬥的人\n"},
+		{"replacement character", nil, "\uFFFD\n", "\uFFFD\n"},
 		{"no argument", nil, "當你凝視著bug，bug也凝視著你\n", "當你凝視著 bug，bug 也凝視著你\n"},
 		{"-t", []string{"-t"}, "測試CLI參數\n", "測試 CLI 參數\n"},
 		{"- argument", []string{"-"}, "老婆餅裡面沒有老婆\n", "老婆餅裡面沒有老婆\n"},
