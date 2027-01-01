@@ -39,7 +39,7 @@ func SpaceText(text string) string {
 		for _, m := range closingHTMLTag.FindAllStringSubmatch(text, -1) {
 			closedTagNames[strings.ToLower(m[1])] = true
 		}
-		// Hide every real tag behind a placeholder; attribute values get spacing first
+		// Keep each tag intact, including its attribute values. See ADR 0039
 		text = htmlTag.ReplaceAllStringFunc(text, func(tag string) string {
 			if m := bareHTMLTag.FindStringSubmatch(tag); m != nil {
 				name := strings.ToLower(m[1])
@@ -47,11 +47,7 @@ func SpaceText(text string) string {
 					return mentionedTags.store(tag)
 				}
 			}
-			return htmlTags.store(replaceAll(htmlAttr, tag, func(m []int) string {
-				quoted := tag[m[4]:m[5]]
-				quote := quoted[:1]
-				return tag[m[2]:m[3]] + "=" + quote + SpaceText(quoted[1:len(quoted)-1]) + quote
-			}))
+			return htmlTags.store(tag)
 		})
 	}
 
@@ -247,6 +243,11 @@ func SpaceText(text string) string {
 
 	text = fixBracketSpacing(text)
 
+	// Space URLs in prose while URLs inside attributes are still hidden with their tags
+	if len(urls.items) > 0 {
+		text = cjkHTTPURL.ReplaceAllString(text, "${1} ${2}")
+	}
+
 	if hasHTMLTags {
 		text = cjkHTMLTagMention.ReplaceAllString(text, "${1} ${2}")
 		text = htmlTagMentionCJK.ReplaceAllString(text, "${1} ${2}")
@@ -254,10 +255,7 @@ func SpaceText(text string) string {
 		text = htmlTags.restore(text)
 	}
 
-	if len(urls.items) > 0 {
-		text = cjkHTTPURL.ReplaceAllString(text, "${1} ${2}")
-		text = urls.restore(text)
-	}
+	text = urls.restore(text)
 	return backticks.restore(text)
 }
 
