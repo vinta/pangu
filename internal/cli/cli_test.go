@@ -94,12 +94,14 @@ func TestFileKeepsNewlines(t *testing.T) {
 }
 
 func TestInvalidUTF8(t *testing.T) {
-	const big5 = "\xa4\xa4\xa4\xe5abc" // 中文abc in Big5
-	path := writeTemp(t, big5)
-	check(t, runCLI(t, []string{"-f", path}, "", false), result{1, "", "pangu: error: invalid utf-8 in " + strconv.Quote(path) + "\n"})
+	// Big5 input and a valid first line followed by a truncated UTF-8 character
+	for _, input := range []string{"\xa4\xa4\xa4\xe5abc", "與PM戰鬥的人\n\xe4\xb8"} {
+		path := writeTemp(t, input)
+		check(t, runCLI(t, []string{"-f", path}, "", false), result{1, "", "pangu: error: invalid utf-8 in " + strconv.Quote(path) + "\n"})
 
-	for _, args := range [][]string{nil, {"-f", "-"}, {"-c"}} {
-		check(t, runCLI(t, args, big5, true), result{1, "", "pangu: error: invalid utf-8 in stdin\n"})
+		for _, args := range [][]string{nil, {"-f", "-"}, {"-c"}} {
+			check(t, runCLI(t, args, input, true), result{1, "", "pangu: error: invalid utf-8 in stdin\n"})
+		}
 	}
 }
 
