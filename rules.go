@@ -68,6 +68,8 @@ const (
 // Emoticon mouths :) :( :-) :-( :D :P :p
 const emoticon = `:(?:-?[()]|[DPp])`
 
+const htmlTagName = `[a-zA-Z][a-zA-Z0-9-]*`
+
 // Placeholder delimiters come from the Private Use Area so they do not collide with ordinary text
 const (
 	htmlTagMentionStart = "\ue004"
@@ -191,12 +193,10 @@ var (
 	backtickContent = regexp.MustCompile("`([^`]+)`")
 
 	// Only opening, closing, and self-closing tags with a real tag name, so stray < > is not read as a tag
-	htmlTag = regexp.MustCompile(`</?[a-zA-Z][a-zA-Z0-9]*(?:[` + jsSpace + `]+[^>]*)?>`)
-	// One branch per quote style, since RE2 has no backreference to match the closing quote
-	htmlAttr       = regexp.MustCompile(`(\w+)=("[^"]*"|'[^']*')`)
-	closingHTMLTag = regexp.MustCompile(`</([a-zA-Z][a-zA-Z0-9]*)`)
+	htmlTag        = regexp.MustCompile(`</?` + htmlTagName + `(?:[` + jsSpace + `]+[^>]*)?>`)
+	closingHTMLTag = regexp.MustCompile(`</(` + htmlTagName + `)`)
 	// A bare unpaired non-void tag amid prose is a tag mention, not markup. See ADR 0005
-	bareHTMLTag       = regexp.MustCompile(`^<([a-zA-Z][a-zA-Z0-9]*)[` + jsSpace + `]*/?>$`)
+	bareHTMLTag       = regexp.MustCompile(`^<(` + htmlTagName + `)[` + jsSpace + `]*/?>$`)
 	cjkHTMLTagMention = regexp.MustCompile(`([` + cjk + `])(` + htmlTagMentionStart + `)`)
 	htmlTagMentionCJK = regexp.MustCompile(`(` + htmlTagMentionEnd + `)([` + cjk + `])`)
 

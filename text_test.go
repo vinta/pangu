@@ -241,6 +241,7 @@ func TestURL(t *testing.T) {
 		testSpaceText(t, []spaceTextCase{
 			{"<a href=\"https://zh.wikipedia.org/wiki/中文#歷史\">中文</a>", "<a href=\"https://zh.wikipedia.org/wiki/中文#歷史\">中文</a>"},
 			{"<a href=\"http://vinta.ws/中文網址with英文.html\">oh一個超連結with英文，網址包含中文</a>", "<a href=\"http://vinta.ws/中文網址with英文.html\">oh 一個超連結 with 英文，網址包含中文</a>"},
+			{"<input value=\"參考https://zh.wikipedia.org/wiki/中文#歷史\">", "<input value=\"參考https://zh.wikipedia.org/wiki/中文#歷史\">"},
 		})
 	})
 	t.Run("space a hashtag on a line that also holds a URL", func(t *testing.T) {

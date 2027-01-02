@@ -44,11 +44,6 @@ func TestSymbolAngleBrackets(t *testing.T) {
 			{"<div>測試<span>內容</span>結束</div>", "<div>測試<span>內容</span>結束</div>"},
 			{"<a href=\"#\">連結</a>", "<a href=\"#\">連結</a>"},
 			{"<img src=\"test.jpg\" alt=\"測試圖片\">", "<img src=\"test.jpg\" alt=\"測試圖片\">"},
-			// Attribute values are spaced, in either quote style
-			{"<input value=\"測試123\">", "<input value=\"測試 123\">"},
-			{"<input value='測試123'>", "<input value='測試 123'>"},
-			{"<div data-title='測試123'>", "<div data-title='測試 123'>"},
-			{"<input value='say \"測試123\"'>", "<input value='say \"測試 123\"'>"},
 			// Multiple tags
 			{"<p>第一段</p><p>第二段</p>", "<p>第一段</p><p>第二段</p>"},
 			{"<h1>標題</h1><p>內容</p>", "<h1>標題</h1><p>內容</p>"},
@@ -61,9 +56,38 @@ func TestSymbolAngleBrackets(t *testing.T) {
 			{"第一段<hr />第二段", "第一段<hr />第二段"},
 			// Real-world markup stays untouched
 			{"<ul><li>第一項</li><li>第二項</li></ul>", "<ul><li>第一項</li><li>第二項</li></ul>"},
-			{"<button disabled>送出表單</button>", "<button disabled>送出表單</button>"},
+			{"<button disabled>送出</button>", "<button disabled>送出</button>"},
 			{"<img src=\"photo.jpg\">上面是圖片", "<img src=\"photo.jpg\">上面是圖片"},
 			{"<attackOnJava>那一天，人類終於回想起了，曾經一度被XML所支配的恐懼</attackOnJava> <!-- 進擊的Java -->", "<attackOnJava>那一天，人類終於回想起了，曾經一度被 XML 所支配的恐懼</attackOnJava> <!-- 進擊的 Java -->"},
+		})
+	})
+	t.Run("keep attribute values as written", func(t *testing.T) {
+		testSpaceText(t, []spaceTextCase{
+			{"<a href=\"/zh-CN/docs/MDN/Community/Contributing/Translated_content#活跃语言\"></a>", "<a href=\"/zh-CN/docs/MDN/Community/Contributing/Translated_content#活跃语言\"></a>"},
+			{"<h2 id=\"什么是-javascript-语言\">标题</h2>", "<h2 id=\"什么是-javascript-语言\">标题</h2>"},
+			{"<a aria-controls=\"toc-宣傳-sublist\"></a>", "<a aria-controls=\"toc-宣傳-sublist\"></a>"},
+			{"<a href=\"#什么是-javascript-语言\">链接</a><h2 id=\"什么是-javascript-语言\">标题</h2>", "<a href=\"#什么是-javascript-语言\">链接</a><h2 id=\"什么是-javascript-语言\">标题</h2>"},
+			{"<a href='#什么是-javascript-语言'></a>", "<a href='#什么是-javascript-语言'></a>"},
+			{"<pre class=\"brush: html notranslate live-sample---基本选择\">", "<pre class=\"brush: html notranslate live-sample---基本选择\">"},
+			{"<div data-noteta-code=\"zh-hans:在线;zh-hant:在線;zh-hk:線上;zh-tw:線上;zh-mo:線上;\">", "<div data-noteta-code=\"zh-hans:在线;zh-hant:在線;zh-hk:線上;zh-tw:線上;zh-mo:線上;\">"},
+			{"<a href=\"/wiki/JavaScript%E5%BC%95%E6%93%8E\" title=\"JavaScript引擎\">JavaScript引擎</a>", "<a href=\"/wiki/JavaScript%E5%BC%95%E6%93%8E\" title=\"JavaScript引擎\">JavaScript 引擎</a>"},
+			{"<ul aria-labelledby=\"_R_icqn76H1_\" aria-label=\"了解GitHub submenu\">", "<ul aria-labelledby=\"_R_icqn76H1_\" aria-label=\"了解GitHub submenu\">"},
+			{"<input value=\"測試123\">", "<input value=\"測試123\">"},
+			{"<input value='測試123'>", "<input value='測試123'>"},
+			{"<div data-title='測試123'>", "<div data-title='測試123'>"},
+			{"<input value='say \"測試123\"'>", "<input value='say \"測試123\"'>"},
+		})
+	})
+	t.Run("protect tags with hyphenated names", func(t *testing.T) {
+		testSpaceText(t, []spaceTextCase{
+			{"<mdn-language-switcher translations=\"[{&quot;native&quot;:&quot;日本語&quot;}]\">", "<mdn-language-switcher translations=\"[{&quot;native&quot;:&quot;日本語&quot;}]\">"},
+			{"<el-button>按鈕</el-button>", "<el-button>按鈕</el-button>"},
+		})
+	})
+	// FIXME: A paired tag is markup, which is never spaced from the text it touches. See ADR 0005
+	t.Run("space a paired tag from CJK on both sides", func(t *testing.T) {
+		testSpaceTextFails(t, []spaceTextCase{
+			{"前面<mdn-button>測試123</mdn-button>後面", "前面 <mdn-button>測試 123</mdn-button> 後面"},
 		})
 	})
 	t.Run("handle < > symbols as tag mention", func(t *testing.T) {
@@ -76,6 +100,7 @@ func TestSymbolAngleBrackets(t *testing.T) {
 			{"HTML的<head>放的是metadata", "HTML 的 <head> 放的是 metadata"},
 			{"<html>是整份文件的根元素", "<html> 是整份文件的根元素"},
 			{"這裡放<Spinner />元件", "這裡放 <Spinner /> 元件"},
+			{"我们可以通过<keep-alive>组件来保持动态组件的存活", "我们可以通过 <keep-alive> 组件来保持动态组件的存活"},
 			// Generic type parameters read as tag mentions too
 			{"回傳Promise<string>就好", "回傳 Promise<string> 就好"},
 			{"用Vec<u8>儲存位元組", "用 Vec<u8> 儲存位元組"},

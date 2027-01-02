@@ -139,7 +139,8 @@ func TestSpaceTextPrivateUse(t *testing.T) {
 	testSpaceText(t, []spaceTextCase{
 		{"\ue000聽說Hadoop工程師", "\ue000聽說 Hadoop 工程師"},
 		{"\ue000A1\ue001聽說Hadoop工程師", "\ue000A1\ue001聽說 Hadoop 工程師"},
-		{"<a title=\"用`Hadoop`的Spark工程師\">", "<a title=\"用 `Hadoop` 的 Spark 工程師\">"},
+		{"<a title=\"用`Hadoop`的Spark工程師\">", "<a title=\"用`Hadoop`的Spark工程師\">"},
+		{"<a title=\"用`Hadoop`的Spark工程師\">用`Hadoop`的Spark工程師</a>", "<a title=\"用`Hadoop`的Spark工程師\">用 `Hadoop` 的 Spark 工程師</a>"},
 	})
 }
 
