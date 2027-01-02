@@ -74,7 +74,7 @@ func TestSpaceTextSharedCharacter(t *testing.T) {
 }
 
 // Synthetic input. Comparing two sizes instead of setting a time limit keeps the result the same on a slow machine and with -race, which is about 20 times slower here.
-// On an input 32 times as long, linear matching takes 30 to 100 times as long, since regexp moves to a slower engine on long input, and quadratic matching about 1,000 times
+// On an input 32 times as long, linear matching takes 30 to 130 times as long, since regexp moves to a slower engine on long input, and quadratic matching about 1,000 times
 func TestSpaceTextLongRun(t *testing.T) {
 	const size, growth, maxSlowdown = 1_000, 32, 300
 	r := strings.Repeat
@@ -100,20 +100,24 @@ func TestSpaceTextLongRun(t *testing.T) {
 		"spaces inside brackets":                  func(n int) string { return "中(a" + r(" ", n) + "a)" },
 	} {
 		t.Run(name, func(t *testing.T) {
-			fastest := func(n, runs int) time.Duration {
-				input, best := text(n), time.Duration(math.MaxInt64)
-				for range runs {
-					startedAt := time.Now()
-					pangu.SpaceText(input)
-					best = min(best, time.Since(startedAt))
+			elapsed := func(input string) time.Duration {
+				startedAt := time.Now()
+				pangu.SpaceText(input)
+				return time.Since(startedAt)
+			}
+			shortText, longText := text(size), text(size*growth)
+			short, long := time.Duration(math.MaxInt64), time.Duration(math.MaxInt64)
+			for range 5 {
+				short = min(short, elapsed(shortText))
+			}
+			// A busy machine can slow several long runs in a row, so only 10 slow ones fail
+			for range 10 {
+				long = min(long, elapsed(longText))
+				if long <= maxSlowdown*short {
+					return
 				}
-				return best
 			}
-			short := fastest(size, 5)
-			long := fastest(size*growth, 3)
-			if long > maxSlowdown*short {
-				t.Errorf("SpaceText took %v on %d characters and %v on %d, want at most %d times as long", short, size, long, size*growth, maxSlowdown)
-			}
+			t.Errorf("SpaceText took %v on %d characters and %v on %d, want at most %d times as long", short, size, long, size*growth, maxSlowdown)
 		})
 	}
 }
