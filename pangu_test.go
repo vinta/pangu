@@ -1,7 +1,10 @@
 package pangu_test
 
 import (
+	"math"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/vinta/pangu/v4"
 )
@@ -67,6 +70,60 @@ func TestSpaceTextSharedCharacter(t *testing.T) {
 		{"中:)中:)中", "中 :) 中 :) 中"},
 		{"中:(中:(中)", "中 :( 中:(中)"},
 		{"中:P中:Pa", "中 :P 中: Pa"},
+	})
+}
+
+// Synthetic input. Comparing two sizes instead of setting a time limit keeps the result the same on a slow machine and with -race, which is about 20 times slower here.
+// On an input 32 times as long, linear matching takes 30 to 100 times as long, since regexp moves to a slower engine on long input, and quadratic matching about 1,000 times
+func TestSpaceTextLongRun(t *testing.T) {
+	const size, growth, maxSlowdown = 1_000, 32, 300
+	r := strings.Repeat
+	for name, text := range map[string]func(n int) string{
+		"closing parentheses after a URL":         func(n int) string { return "中https://a" + r(")", n) },
+		"periods inside a URL":                    func(n int) string { return "中https://a" + r(".", n) + "a" },
+		"punctuation and parentheses after a URL": func(n int) string { return "中https://a" + r(".)", n/2) },
+		"URLs after a letter":                     func(n int) string { return "中" + r("ahttps://a", n/10) },
+		"semicolons":                              func(n int) string { return "中" + r(";", n) },
+		"periods":                                 func(n int) string { return "中" + r(".", n) },
+		"spaces in an unclosed tag":               func(n int) string { return "中<a" + r(" ", n) },
+		"unclosed tags":                           func(n int) string { return "中" + r("<a ", n/3) },
+		"letters":                                 func(n int) string { return "中" + r("a", n) },
+		"letters around a hyphen":                 func(n int) string { return "中 " + r("a", n/2) + "-" + r("a", n/2) + "_" },
+		"compound words and pluses":               func(n int) string { return "中+" + r("a-b+", n/4) },
+		"absolute file path":                      func(n int) string { return "中 " + r("/home", n/5) },
+		"relative file path":                      func(n int) string { return "中 " + r("src/", n/4) },
+		"spaces after a straight quote":           func(n int) string { return "中\"" + r(" ", n) },
+		"spaces after a curly quote":              func(n int) string { return "中”" + r(" ", n) },
+		"spaces inside straight quotes":           func(n int) string { return "中\"a" + r(" ", n) + "a\"" },
+		"spaces inside curly quotes":              func(n int) string { return "中”a" + r(" ", n) + "a”" },
+		"spaces after a bracket":                  func(n int) string { return "中a(" + r(" ", n) },
+		"spaces inside brackets":                  func(n int) string { return "中(a" + r(" ", n) + "a)" },
+	} {
+		t.Run(name, func(t *testing.T) {
+			fastest := func(n, runs int) time.Duration {
+				input, best := text(n), time.Duration(math.MaxInt64)
+				for range runs {
+					startedAt := time.Now()
+					pangu.SpaceText(input)
+					best = min(best, time.Since(startedAt))
+				}
+				return best
+			}
+			short := fastest(size, 5)
+			long := fastest(size*growth, 3)
+			if long > maxSlowdown*short {
+				t.Errorf("SpaceText took %v on %d characters and %v on %d, want at most %d times as long", short, size, long, size*growth, maxSlowdown)
+			}
+		})
+	}
+}
+
+// Synthetic regex-boundary cases, expected outputs from pangu.js: a scheme after a letter or digit does not start a URL, so its text still gets spacing
+func TestSpaceTextURLBoundary(t *testing.T) {
+	testSpaceText(t, []spaceTextCase{
+		{"中xhttps://a.b;中文", "中 xhttps://a.b; 中文"},
+		{"中_https://a.b;中文", "中_https://a.b;中文"},
+		{"xhttps://a.b;中https://a.b;中", "xhttps://a.b; 中 https://a.b;中"},
 	})
 }
 
