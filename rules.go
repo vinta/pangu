@@ -94,7 +94,8 @@ var (
 	// A punctuation run after CJK gets a trailing space when CJK, a letter, or a digit follows
 	cjkPunctuation = regexp.MustCompile(`([` + cjk + `])([!;,\?:]+)`)
 	// A punctuation run directly before CJK gets a space after it, whatever sits on its left. See ADR 0007
-	punctuationCJK = regexp.MustCompile(`[!;,\?]+`)
+	// Only the last mark of a run decides where the space goes, so the pattern matches that one mark and never rescans the run
+	punctuationCJK = regexp.MustCompile(`([!;,\?])([` + cjk + `])`)
 
 	// Tilde has its own rule so ~= stays intact
 	cjkTilde       = regexp.MustCompile(`([` + cjk + `])(~+)`)
@@ -200,9 +201,9 @@ var (
 	htmlTagMentionCJK = regexp.MustCompile(`(` + htmlTagMentionEnd + `)([` + cjk + `])`)
 
 	// Scheme-anchored, and CJK continues the URL. The body stops at the Private Use Area so a URL never swallows a placeholder. See ADR 0026
-	httpURL                    = regexp.MustCompile(`https?://[^` + jsSpace + `<>"` + "`" + `\x{3000}-\x{303f}\x{ff00}-\x{ffef}\x{2018}\x{2019}\x{201c}\x{201d}\x{2026}\x{e000}-\x{f8ff}]+`)
-	httpURLTrailingPunctuation = regexp.MustCompile(`[.,;:!?'"]+$`)
-	cjkHTTPURL                 = regexp.MustCompile(`([` + cjk + `])(` + httpURLStart + `)`)
+	// The scheme must not follow a letter or digit. The pattern captures the character before it, since rejecting a whole match afterwards would rescan the line from every such scheme
+	httpURL    = regexp.MustCompile(`(^|[^` + alnum + `])(https?://[^` + jsSpace + `<>"` + "`" + `\x{3000}-\x{303f}\x{ff00}-\x{ffef}\x{2018}\x{2019}\x{201c}\x{201d}\x{2026}\x{e000}-\x{f8ff}]+)`)
+	cjkHTTPURL = regexp.MustCompile(`([` + cjk + `])(` + httpURLStart + `)`)
 
 	// Brackets whose inner edge spaces get stripped
 	bracketPairs = []*regexp.Regexp{

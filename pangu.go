@@ -2,6 +2,7 @@ package pangu
 
 import (
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -9,6 +10,10 @@ import (
 
 // SpaceText inserts whitespace between CJK and ANS characters in text.
 func SpaceText(text string) string {
+	// Restoring would replace a placeholder that the text itself holds, and many of them multiply its length. No ordinary text holds one
+	if slices.ContainsFunc(placeholderKinds, func(k *placeholderKind) bool { return k.pattern.MatchString(text) }) {
+		return text
+	}
 	if !anyCJK.MatchString(text) {
 		return text
 	}
@@ -21,14 +26,13 @@ func SpaceText(text string) string {
 
 	// Hide every URL from the rules
 	urls := &placeholders{placeholderKind: httpURLPlaceholder}
-	text = replaceLookaround(httpURL, text, func(s string, m []int) bool {
-		r, ok := runeBefore(s, m[0])
-		return !ok || !isASCIIAlnum(r)
-	}, func(s string, m []int) string {
-		match := s[m[0]:m[1]]
-		url := trimHTTPURL(match)
-		return urls.store(url) + match[len(url):]
-	})
+	if strings.Contains(text, "://") {
+		text = replaceAll(httpURL, text, func(m []int) string {
+			match := text[m[4]:m[5]]
+			url := trimHTTPURL(match)
+			return text[m[2]:m[3]] + urls.store(url) + match[len(url):]
+		})
+	}
 
 	htmlTags := &placeholders{placeholderKind: htmlTagPlaceholder}
 	mentionedTags := &placeholders{placeholderKind: htmlTagMentionPlaceholder}
@@ -75,7 +79,7 @@ func SpaceText(text string) string {
 
 	if strings.ContainsAny(text, "!;,?:") {
 		text = replaceLookaround(cjkPunctuation, text, nextIs(isCJKOrAlnum), expand(cjkPunctuation, "${1}${2} "))
-		text = replaceLookaround(punctuationCJK, text, nextIs(isCJK), expand(punctuationCJK, "${0} "))
+		text = punctuationCJK.ReplaceAllString(text, "${1} ${2}")
 	}
 	if strings.Contains(text, "~") {
 		text = replaceLookaround(cjkTilde, text, nextIs(isCJKOrAlnum), expand(cjkTilde, "${1}${2} "))
@@ -139,8 +143,9 @@ func SpaceText(text string) string {
 				line = replaceLookaround(plus, line, func(s string, m []int) bool {
 					return runeBeforeIs(s, m[0], not(isPlusNeighbor)) && runeAfterIs(s, m[1], not(isPlusNeighbor))
 				}, func(s string, m []int) string {
-					// Read through compound placeholders to recognize names such as non-Disney+
-					if !endsWithNameSuffix(compoundWords.restore(s[:m[1]])) {
+					// Read through compound placeholders to recognize names such as non-Disney+. No name contains a plus, so look back only as far as the previous one
+					previousPlusEnd := strings.LastIndex(s[:m[0]], "+") + 1
+					if !endsWithNameSuffix(compoundWords.restore(s[previousPlusEnd:m[1]])) {
 						return " + "
 					}
 					if runeAfterIs(s, m[1], isClosingAfterSuffix) {
@@ -267,18 +272,15 @@ func HasProperSpacing(text string) bool {
 // trimHTTPURL drops trailing punctuation and unbalanced closing parentheses, which belong to the prose, not the URL
 func trimHTTPURL(url string) string {
 	unbalanced := strings.Count(url, ")") - strings.Count(url, "(")
-	for {
-		trimmed := httpURLTrailingPunctuation.ReplaceAllString(url, "")
-		if rest, ok := strings.CutSuffix(trimmed, ")"); ok && unbalanced > 0 {
+	end := len(url)
+	for ; end > 0; end-- {
+		if url[end-1] == ')' && unbalanced > 0 {
 			unbalanced--
-			url = rest
-			continue
+		} else if strings.IndexByte(`.,;:!?'"`, url[end-1]) < 0 {
+			break
 		}
-		if trimmed == url {
-			return url
-		}
-		url = trimmed
 	}
+	return url[:end]
 }
 
 // fixBracketSpacing strips the spaces just inside a bracket pair
@@ -340,6 +342,11 @@ var (
 	singleQuotePlaceholder    = newPlaceholderKind("\ue006", "SINGLE_QUOTE_CJK_PLACEHOLDER_", "\ue007")
 	compoundWordPlaceholder   = newPlaceholderKind("\ue008", "COMPOUND_WORD_PLACEHOLDER_", "\ue009")
 	httpURLPlaceholder        = newPlaceholderKind(httpURLStart, "HTTP_URL_PLACEHOLDER_", "\ue00b")
+
+	// Every kind above
+	placeholderKinds = []*placeholderKind{
+		backtickPlaceholder, htmlTagPlaceholder, htmlTagMentionPlaceholder, singleQuotePlaceholder, compoundWordPlaceholder, httpURLPlaceholder,
+	}
 )
 
 // placeholders holds the text that one SpaceText call hid behind one kind of placeholder
