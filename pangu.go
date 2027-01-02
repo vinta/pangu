@@ -2,6 +2,7 @@ package pangu
 
 import (
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -9,6 +10,15 @@ import (
 
 // SpaceText inserts whitespace between CJK and ANS characters in text.
 func SpaceText(text string) string {
+	// Restoring would replace a placeholder that the text itself holds, and many of them multiply its length. No ordinary text holds one
+	if slices.ContainsFunc(placeholderKinds, func(k *placeholderKind) bool { return k.pattern.MatchString(text) }) {
+		return text
+	}
+	return spaceText(text)
+}
+
+// spaceText also runs on HTML attribute values, where the placeholders of the outer call are expected
+func spaceText(text string) string {
 	if !anyCJK.MatchString(text) {
 		return text
 	}
@@ -49,7 +59,7 @@ func SpaceText(text string) string {
 			return htmlTags.store(replaceAll(htmlAttr, tag, func(m []int) string {
 				quoted := tag[m[4]:m[5]]
 				quote := quoted[:1]
-				return tag[m[2]:m[3]] + "=" + quote + SpaceText(quoted[1:len(quoted)-1]) + quote
+				return tag[m[2]:m[3]] + "=" + quote + spaceText(quoted[1:len(quoted)-1]) + quote
 			}))
 		})
 	}
@@ -339,6 +349,11 @@ var (
 	singleQuotePlaceholder    = newPlaceholderKind("\ue006", "SINGLE_QUOTE_CJK_PLACEHOLDER_", "\ue007")
 	compoundWordPlaceholder   = newPlaceholderKind("\ue008", "COMPOUND_WORD_PLACEHOLDER_", "\ue009")
 	httpURLPlaceholder        = newPlaceholderKind(httpURLStart, "HTTP_URL_PLACEHOLDER_", "\ue00b")
+
+	// Every kind above
+	placeholderKinds = []*placeholderKind{
+		backtickPlaceholder, htmlTagPlaceholder, htmlTagMentionPlaceholder, singleQuotePlaceholder, compoundWordPlaceholder, httpURLPlaceholder,
+	}
 )
 
 // placeholders holds the text that one SpaceText call hid behind one kind of placeholder

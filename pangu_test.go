@@ -118,6 +118,27 @@ func TestSpaceTextLongRun(t *testing.T) {
 	}
 }
 
+// Synthetic input, one line per placeholder. Each line also holds the content that restoring would copy into it
+func TestSpaceTextPlaceholder(t *testing.T) {
+	testSpaceText(t, []spaceTextCase{
+		{"用`Hadoop`工程師\ue000BACKTICK_CONTENT_0\ue001", "用`Hadoop`工程師\ue000BACKTICK_CONTENT_0\ue001"},
+		{"用<b class=\"a\">工程師\ue002HTML_TAG_PLACEHOLDER_0\ue003", "用<b class=\"a\">工程師\ue002HTML_TAG_PLACEHOLDER_0\ue003"},
+		{"用<div>工程師\ue004HTML_TAG_MENTION_0\ue005", "用<div>工程師\ue004HTML_TAG_MENTION_0\ue005"},
+		{"用'工程師'Hadoop\ue006SINGLE_QUOTE_CJK_PLACEHOLDER_0\ue007", "用'工程師'Hadoop\ue006SINGLE_QUOTE_CJK_PLACEHOLDER_0\ue007"},
+		{"用GPT-5工程師\ue008COMPOUND_WORD_PLACEHOLDER_0\ue009", "用GPT-5工程師\ue008COMPOUND_WORD_PLACEHOLDER_0\ue009"},
+		{"用https://a.b 工程師\ue00aHTTP_URL_PLACEHOLDER_0\ue00b", "用https://a.b 工程師\ue00aHTTP_URL_PLACEHOLDER_0\ue00b"},
+	})
+}
+
+// Synthetic input, private use characters as an icon font has them, and an attribute value that holds a placeholder SpaceText made itself
+func TestSpaceTextPrivateUse(t *testing.T) {
+	testSpaceText(t, []spaceTextCase{
+		{"\ue000聽說Hadoop工程師", "\ue000聽說 Hadoop 工程師"},
+		{"\ue000A1\ue001聽說Hadoop工程師", "\ue000A1\ue001聽說 Hadoop 工程師"},
+		{"<a title=\"用`Hadoop`的Spark工程師\">", "<a title=\"用 `Hadoop` 的 Spark 工程師\">"},
+	})
+}
+
 // Synthetic regex-boundary cases, expected outputs from pangu.js: a scheme after a letter or digit does not start a URL, so its text still gets spacing
 func TestSpaceTextURLBoundary(t *testing.T) {
 	testSpaceText(t, []spaceTextCase{
